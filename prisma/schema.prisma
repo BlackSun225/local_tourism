@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          Int         @id @default(autoincrement())
+  email       String?     @unique
+  firstname   String
+  lastname    String
+  contact     String?
+  role        Role        @relation(fields: [roleId], references: [id])
+  roleId      Int
+  posts       Post[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Role {
+  id          Int         @id @default(autoincrement())
+  title       String      @unique
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+enum Role {
+  SUPER_ADMIN
+  CAR_COMPANY_ADMIN
+  STATION_ADMIN
+  ANALYST
+  DRIVER
+  CUSTOMER
+}
+
+model City {
+  id          Int         @id @default(autoincrement())
+  name        String      @unique
+  municipalities    Municipality[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Municipality {
+  id          Int         @id @default(autoincrement())
+  name        String      @unique
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Driver {
+  id          Int         @id @default(autoincrement())
+  email       String?     @unique
+  firstname   String
+  lastname    String
+  contact     String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Car {
+  id          Int         @id @default(autoincrement())
+  brand       String?
+  number      String      @unique
+  seats       Int
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Car_company {
+  id          Int         @id @default(autoincrement())
+  name        String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Station {
+  id          Int         @id @default(autoincrement())
+  name        String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Line { //a Line should have a start location and a end location but Tiassalé - Abidjan is different from Abidjan - Tiassalé
+  id          Int         @id @default(autoincrement())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+//a travel should be linked to a Line, a Car, a Driver
+//i link it to a Line to avoid creating the same Line multiple time, instead of creating mutiple Line with the same start and end Location
+model Travel { 
+  id          Int         @id @default(autoincrement())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
+model Booking { //a jointure table between a Travel and a Customer
+  id          Int         @id @default(autoincrement())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+}
+
