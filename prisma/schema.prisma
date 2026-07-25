@@ -13,100 +13,235 @@ datasource db {
   provider = "postgresql"
 }
 
+// WE NEVER CHANGE THE ROLE OF A USER!!
+//IF A USER NEED A NEW ROLE, WE CREATE A NEW ACCOUNT FOR HIM WITH THE NEW ROLE
 model User {
-  id          Int         @id @default(autoincrement())
-  email       String?     @unique
-  firstname   String
-  lastname    String
-  contact     String?
-  role        Role        @relation(fields: [roleId], references: [id])
-  roleId      Int
-  posts       Post[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+  id                String       @id @default(uuid())
+  role              Role         @relation(fields: [roleId], references: [id])
+  roleId            String
+  email             String?     @unique
+  firstname         String
+  lastname          String
+  contact           String?
+  createdAt         DateTime     @default(now())
+  deletedAt         DateTime
+
+  municipality      Municipality @relation(fields: [municipalityId], references: [id])
+  municipalityId    String
+
+  city              City         @relation(fields: [cityId], references: [id])
+  cityId            String
+
+  logs              Log_user[]
+  created_personal_data     Personal_data[]
+  created_personal_logs     Log_personal_data[]
+  logs_audit     Log_audit[]
+}
+
+model Customer {
+  id                String       @id @default(uuid())
+  roleId            String
+  createdAt         DateTime     @default(now())
+  deletedAt         DateTime
+
+  municipality      Municipality @relation(fields: [municipalityId], references: [id])
+  municipalityId    String
+
+  city              City         @relation(fields: [cityId], references: [id])
+  cityId            String
+
+  details           Personal_data[]
+  details_logs      Log_personal_data[]
+}
+
+model Log_user {
+  id                Int         @id @default(autoincrement())
+  createdAt         DateTime     @default(now())
+  from              Json? //the previous data value
+  to                Json  //the update
+
+  author            User  @relation(fields: [authorId], references: [id])
+  authorId          String
+}
+
+model Personal_data {
+  id                String      @id @default(uuid())
+  email             String?     @unique
+  firstname         String
+  lastname          String
+  contact           String?
+  createdAt         DateTime    @default(now())
+
+  customer          Customer    @relation(fields: [customerId], references: [id])
+  customerId        String
+
+  user              User    @relation(fields: [userId], references: [id])
+  userId            String    
+
+  logs              Log_personal_data[]
+}
+
+model Log_personal_data {
+  id                Int         @id @default(autoincrement())
+  createdAt         DateTime    @default(now())
+  from              Json? //the previous data value
+  to                Json  //the update
+
+  user            User  @relation(fields: [userId], references: [id])
+  userId          String
+
+  customer           Customer        @relation(fields: [customerId], references: [id])
+  customerId         String
+
+  personal_data     Personal_data @relation(fields: [personal_dataId], references: [id])
+  personal_dataId   String
 }
 
 model Role {
-  id          Int         @id @default(autoincrement())
-  title       String      @unique
+  id          String      @id @default(uuid())
+  title       Role_title  @unique
+  user        User[]
+  userId      String
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
 }
 
-enum Role {
+enum Role_title {
+  SYSTEM
   SUPER_ADMIN
+  ADMIN
   CAR_COMPANY_ADMIN
   STATION_ADMIN
   ANALYST
-  DRIVER
-  CUSTOMER
 }
 
 model City {
-  id          Int         @id @default(autoincrement())
-  name        String      @unique
+  id                String      @id @default(uuid())
+  createdAt         DateTime    @default(now())
+  name              String
+  area              String
+  description       String
+
+  users             User[]
+  customer          Customer[]
   municipalities    Municipality[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+  logs              Log_audit[]
 }
 
+
 model Municipality {
-  id          Int         @id @default(autoincrement())
-  name        String      @unique
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+  id                String      @id @default(uuid())
+  createdAt         DateTime    @default(now())
+  name              String
+  area              String
+  description       String
+
+  city              City        @relation(fields: [cityId], references: [id])
+  cityId            String 
+
+  users             User[]
+  customers         Customer[]
+  logs              Log_audit[]
 }
 
 model Driver {
-  id          Int         @id @default(autoincrement())
-  email       String?     @unique
-  firstname   String
-  lastname    String
-  contact     String?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+  id                String      @id @default(uuid())
+  email             String?     @unique
+  firstname         String
+  lastname          String
+  contact           String?
+  createdAt         DateTime    @default(now())
+
+  logs              Log_audit[]
 }
 
+
+
 model Car {
-  id          Int         @id @default(autoincrement())
+  id          String      @id @default(uuid())
   brand       String?
   number      String      @unique
   seats       Int
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+
+  logs              Log_audit[]
 }
 
 model Car_company {
-  id          Int         @id @default(autoincrement())
+  id          String      @id @default(uuid())
   name        String
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+
+  logs              Log_audit[]
 }
 
 model Station {
-  id          Int         @id @default(autoincrement())
+  id          String      @id @default(uuid())
   name        String
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+
+  logs              Log_audit[]
 }
 
 model Line { //a Line should have a start location and a end location but Tiassalé - Abidjan is different from Abidjan - Tiassalé
-  id          Int         @id @default(autoincrement())
+  id          String      @id @default(uuid())
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+
+  
+
+  logs              Log_audit[]
 }
 
 //a travel should be linked to a Line, a Car, a Driver
 //i link it to a Line to avoid creating the same Line multiple time, instead of creating mutiple Line with the same start and end Location
 model Travel { 
-  id          Int         @id @default(autoincrement())
+  id          String      @id @default(uuid())
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+
+  bookings          Booking[]
+  logs              Log_audit[]
+
 }
 
 model Booking { //a jointure table between a Travel and a Customer
-  id          Int         @id @default(autoincrement())
+  id          String      @id @default(uuid())
   createdAt   DateTime    @default(now())
-  updatedAt   DateTime
+
+  travel      Travel @relation(fields: [travelId], references: [id])
+  travelId    String
+}
+
+
+model Log_audit {
+  id                Int         @id @default(autoincrement())
+  createdAt         DateTime     @default(now())
+  from              Json? //the previous data value
+  to                Json  //the update
+
+  city      City  @relation(fields: [cityId], references: [id])
+  cityId    String
+
+  municipality      Municipality  @relation(fields: [municipalityId], references: [id])
+  municipalityId    String
+
+  driver      Driver @relation(fields: [driverId], references: [id])
+  driverId    String
+
+  car         Car @relation(fields: [carId], references: [id])
+  carId       String
+
+  car_company       Car_company @relation(fields: [car_companyId], references: [id])
+  car_companyId     String
+
+  station           Station @relation(fields: [stationId], references: [id])
+  stationId         String
+
+  line              Line @relation(fields: [lineId], references: [id])
+  lineId            String
+
+  travel            Travel @relation(fields: [travelId], references: [id])
+  travelId          String
+
+  author            User  @relation(fields: [authorId], references: [id])
+  authorId          String
 }
 
