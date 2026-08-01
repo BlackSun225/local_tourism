@@ -50,11 +50,13 @@ model Customer {
   city              City         @relation(fields: [cityId], references: [id])
   cityId            String
 
+  bookings          Booking[]
+
   details           Personal_data[]
   details_logs      Log_personal_data[]
 }
 
-model Log_user {
+model Log_user { // as history
   id                Int         @id @default(autoincrement())
   createdAt         DateTime     @default(now())
   from              Json? //the previous data value
@@ -72,37 +74,37 @@ model Personal_data {
   contact           String?
   createdAt         DateTime    @default(now())
 
-  customer          Customer    @relation(fields: [customerId], references: [id])
+  customer          Customer    @relation(fields: [customerId], references: [id]) //the customer owning this row
   customerId        String
 
-  user              User    @relation(fields: [userId], references: [id])
+  user              User    @relation(fields: [userId], references: [id]) //relation with the admin that added this row
   userId            String    
 
   logs              Log_personal_data[]
 }
 
-model Log_personal_data {
+model Log_personal_data { //as history 
   id                Int         @id @default(autoincrement())
   createdAt         DateTime    @default(now())
   from              Json? //the previous data value
   to                Json  //the update
 
-  user            User  @relation(fields: [userId], references: [id])
-  userId          String
+  user              User  @relation(fields: [userId], references: [id])
+  userId            String
 
-  customer           Customer        @relation(fields: [customerId], references: [id])
-  customerId         String
+  customer          Customer        @relation(fields: [customerId], references: [id])
+  customerId        String
 
   personal_data     Personal_data @relation(fields: [personal_dataId], references: [id])
   personal_dataId   String
 }
 
 model Role {
-  id          String      @id @default(uuid())
-  title       Role_title  @unique
-  user        User[]
-  userId      String
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  title             Role_title  @unique
+  user              User[]
+  userId            String
+  createdAt         DateTime    @default(now())
 }
 
 enum Role_title {
@@ -124,6 +126,8 @@ model City {
   users             User[]
   customer          Customer[]
   municipalities    Municipality[]
+  stations          Station[]
+
   logs              Log_audit[]
 }
 
@@ -140,7 +144,21 @@ model Municipality {
 
   users             User[]
   customers         Customer[]
+  stations          Station[]
+
   logs              Log_audit[]
+}
+
+enum DriverStatus {
+  AVAILABLE
+  UNVAILABLE
+  AT_STATION
+  OUTSIDE_STATION
+  SUSPENDED 
+  ASSIGNED
+  ON_TRIP
+  CANCELED
+  COMPLETED
 }
 
 model Driver {
@@ -150,64 +168,139 @@ model Driver {
   lastname          String
   contact           String?
   createdAt         DateTime    @default(now())
+  deletedAt         DateTime
+
+  company           Car_company @relation(fields: [companyId], references: [id])
+  companyId         String
+
+  travels           Travel[]
 
   logs              Log_audit[]
 }
 
+model DriverStatusLog {
+  id                Int         @id @default(autoincrement())
+  title             DriverStatus
+  date              DateTime
 
+  driverId          String
+}
 
 model Car {
-  id          String      @id @default(uuid())
-  brand       String?
-  number      String      @unique
-  seats       Int
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  brand             String?
+  number            String      @unique
+  seats             Int
+  status            String
+  createdAt         DateTime    @default(now())
+
+  company           Car_company @relation(fields: [companyId], references: [id])
+  companyId         String
+
+  travels           Travel[]
 
   logs              Log_audit[]
 }
 
 model Car_company {
-  id          String      @id @default(uuid())
-  name        String
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  name              String
+  status            String
+  createdAt         DateTime    @default(now())
+
+  drivers           Driver[]
+  cars              Car[]
 
   logs              Log_audit[]
 }
 
 model Station {
-  id          String      @id @default(uuid())
-  name        String
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  name              String
+  status            String
+  createdAt         DateTime    @default(now())
+  deletedAt         DateTime
+
+  start_lines       Line[] @relation("start")
+  end_lines         Line[] @relation("end")
+
+  municipality      Municipality @relation(fields: [municipalityId], references: [id])
+  municipalityId    String
+
+  city              City @relation(fields: [cityId], references: [id])
+  cityId            String
 
   logs              Log_audit[]
 }
 
 model Line { //a Line should have a start location and a end location but Tiassalé - Abidjan is different from Abidjan - Tiassalé
-  id          String      @id @default(uuid())
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  title             String      @unique
+  createdAt         DateTime    @default(now())
+  deletedAt         DateTime
 
-  
+  start             Station  @relation("start", fields: [startId], references: [id])
+  startId           String
+
+  end               Station  @relation("end", fields: [endId], references: [id])
+  endId             String
+
+  travels           Travel[]
 
   logs              Log_audit[]
+}
+
+enum TravelStatus {
+  SCHEDULED
+  PENDING
+  COMPLETED
 }
 
 //a travel should be linked to a Line, a Car, a Driver
 //i link it to a Line to avoid creating the same Line multiple time, instead of creating mutiple Line with the same start and end Location
 model Travel { 
-  id          String      @id @default(uuid())
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  createdAt         DateTime    @default(now())
+  startedAt         DateTime
+  status            TravelStatus   //should evolve regarding the driver's status (ON_TRIP, COMPLETED)
+  endedAt           DateTime    
+
+  line              Line  @relation(fields: [lineId], references: [id])
+  lineId            String
+
+  car               Car   @relation(fields: [carId], references: [id])
+  carId             String
+
+  driver            Driver  @relation(fields: [driverId], references: [id])
+  driverId          String
 
   bookings          Booking[]
   logs              Log_audit[]
+}
 
+enum BookingStatus {
+  PENDING // the customer sends a booking request
+  CONFIRMED // booking accepted by system, admin
+  CHECKED_IN // user came for the travel 
+  COMPLETED // user finished the travel
+  CANCELED  //  user, admin, system canceled the booking
+  NOT_USED  // user never came
+  REFUNDED  //  user has been refunded for some reason
 }
 
 model Booking { //a jointure table between a Travel and a Customer
-  id          String      @id @default(uuid())
-  createdAt   DateTime    @default(now())
+  id                String      @id @default(uuid())
+  createdAt         DateTime    @default(now())
+  status            BookingStatus  
+  status_comment    String
 
-  travel      Travel @relation(fields: [travelId], references: [id])
-  travelId    String
+  travel            Travel @relation(fields: [travelId], references: [id])
+  travelId          String
+
+  customer          Customer @relation(fields: [customerId], references: [id])
+  customerId        String
+
+  logs              Log_audit[]
 }
 
 
@@ -240,6 +333,9 @@ model Log_audit {
 
   travel            Travel @relation(fields: [travelId], references: [id])
   travelId          String
+
+  booking           Booking @relation(fields: [bookingId], references: [id])
+  bookingId         String
 
   author            User  @relation(fields: [authorId], references: [id])
   authorId          String
